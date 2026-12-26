@@ -1,6 +1,6 @@
 /* Service worker KosaKata — opsional, untuk mode offline.
    Letakkan file ini di folder yang SAMA dengan index.html saat di-hosting (HTTPS). */
-const CACHE = 'kosakata-v2';
+const CACHE = 'kosakata-v3';
 const CORE = ['./', './index.html'];
 
 self.addEventListener('install', e => {
@@ -20,6 +20,9 @@ const simpan = (key, res) => { const copy = res.clone(); caches.open(CACHE).then
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
+  // Sinkron lewat GitHub harus selalu data terbaru: jangan pernah lewat cache
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin && !/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) return;
 
   // Halaman: ambil versi terbaru dari internet, fallback ke cache saat offline
   if (req.mode === 'navigate') {
@@ -32,7 +35,7 @@ self.addEventListener('fetch', e => {
   }
 
   // Lembar ikon 3D: cukup diunduh sekali (nama file memakai nomor versi ?v=)
-  if (new URL(req.url).pathname.includes('/ikon/')) {
+  if (url.pathname.includes('/ikon/')) {
     e.respondWith(caches.match(req).then(cached => cached || fetch(req).then(res => res.ok ? simpan(req, res) : res)));
     return;
   }
