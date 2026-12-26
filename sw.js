@@ -1,6 +1,6 @@
 /* Service worker KosaKata — opsional, untuk mode offline.
    Letakkan file ini di folder yang SAMA dengan index.html saat di-hosting (HTTPS). */
-const CACHE = 'kosakata-v1';
+const CACHE = 'kosakata-v2';
 const CORE = ['./', './index.html'];
 
 self.addEventListener('install', e => {
@@ -10,10 +10,12 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('kosakata-') && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
+
+const simpan = (key, res) => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(key, copy)); return res; };
 
 self.addEventListener('fetch', e => {
   const req = e.request;
@@ -23,9 +25,15 @@ self.addEventListener('fetch', e => {
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req)
-        .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put('./index.html', copy)); return res; })
+        .then(res => res.ok ? simpan('./index.html', res) : res)
         .catch(() => caches.match('./index.html'))
     );
+    return;
+  }
+
+  // Lembar ikon 3D: cukup diunduh sekali (nama file memakai nomor versi ?v=)
+  if (new URL(req.url).pathname.includes('/ikon/')) {
+    e.respondWith(caches.match(req).then(cached => cached || fetch(req).then(res => res.ok ? simpan(req, res) : res)));
     return;
   }
 
@@ -33,7 +41,7 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     caches.match(req).then(cached => {
       const net = fetch(req)
-        .then(res => { if (res && (res.ok || res.type === 'opaque')) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); } return res; })
+        .then(res => res && (res.ok || res.type === 'opaque') ? simpan(req, res) : res)
         .catch(() => cached);
       return cached || net;
     })
