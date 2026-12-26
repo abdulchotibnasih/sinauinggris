@@ -4,7 +4,7 @@ const CACHE = 'kosakata-v3';
 const CORE = ['./', './index.html'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -24,10 +24,10 @@ self.addEventListener('fetch', e => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin && !/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) return;
 
-  // Halaman: ambil versi terbaru dari internet, fallback ke cache saat offline
+  // Halaman: selalu tanyakan versi terbaru ke server, fallback ke cache saat offline
   if (req.mode === 'navigate') {
     e.respondWith(
-      fetch(req)
+      fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
         .then(res => res.ok ? simpan('./index.html', res) : res)
         .catch(() => caches.match('./index.html'))
     );
